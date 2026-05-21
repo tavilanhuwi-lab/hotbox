@@ -50,14 +50,20 @@ function parseMdTables(md) {
   const lines = md.split("\n");
   let i = 0;
 
+  const parseRow = (row) => {
+    const trimmed = row.trim();
+    const inner =
+      trimmed.startsWith("|") && trimmed.endsWith("|")
+        ? trimmed.slice(1, -1)
+        : trimmed;
+    return inner.split("|").map((s) => s.trim());
+  };
+
   while (i < lines.length) {
     const line = lines[i].trim();
     // Detect table header row (has pipes)
     if (line.startsWith("|") && line.endsWith("|")) {
-      const headers = line
-        .split("|")
-        .map((s) => s.trim())
-        .filter(Boolean);
+      const headers = parseRow(line);
 
       // Skip separator row
       if (i + 1 < lines.length && lines[i + 1].includes("---")) {
@@ -66,10 +72,7 @@ function parseMdTables(md) {
         while (i < lines.length) {
           const row = lines[i].trim();
           if (!row.startsWith("|")) break;
-          const cells = row
-            .split("|")
-            .map((s) => s.trim())
-            .filter(Boolean);
+          const cells = parseRow(row);
           const obj = {};
           headers.forEach((h, idx) => {
             obj[h.toLowerCase().replace(/[^a-z0-9]/g, "_")] = cells[idx] || "";
@@ -94,6 +97,58 @@ function parseMNT(str) {
   const cleaned = str.replace(/[₮,\s]/g, "").replace(/\*\*/g, "");
   const num = parseFloat(cleaned);
   return isNaN(num) ? null : num;
+}
+
+function extractTopLevelObjects(src, startIdx) {
+  const objects = [];
+  let depth = 0;
+  let objStart = -1;
+
+  for (let i = startIdx; i < src.length; i++) {
+    const ch = src[i];
+    if (ch === "{") {
+      if (depth === 0) objStart = i;
+      depth++;
+    } else if (ch === "}") {
+      depth--;
+      if (depth === 0 && objStart !== -1) {
+        objects.push(src.substring(objStart, i + 1));
+        objStart = -1;
+      }
+      if (depth < 0) break;
+    } else if (ch === "]" && depth === 0) {
+      break;
+    }
+  }
+
+  return objects;
+}
+
+function countConfigProducts(configSrc) {
+  const productsStart = configSrc.indexOf("products: [");
+  if (productsStart === -1) return 0;
+  return extractTopLevelObjects(
+    configSrc,
+    productsStart + "products: [".length
+  ).filter((block) => block.includes("wholesalePrice")).length;
+}
+
+function parseExistingStartupCosts(configSrc) {
+  const costsStart = configSrc.indexOf("startupCosts: [");
+  if (costsStart === -1) return [];
+
+  return extractTopLevelObjects(
+    configSrc,
+    costsStart + "startupCosts: [".length
+  ).map((block) => ({
+    key: block.match(/key:\s*"([^"]+)"/)?.[1],
+    category: block.match(/category:\s*"([^"]+)"/)?.[1],
+    note: block.match(/note:\s*"([^"]+)"/)?.[1],
+  }));
+}
+
+function quoteTs(value) {
+  return JSON.stringify(value ?? "");
 }
 
 // ─── Parsers per section ────────────────────────────────────────────────────
@@ -139,7 +194,55 @@ function parseProducts() {
     }
   }
 
+  const launchPlan = readMd("docs/financial-model/launch-economics-plan.md");
+  if (launchPlan) {
+    const shelfStableSection = launchPlan.includes("Base-case shelf-stable COGS logic")
+      ? launchPlan
+          .split("Base-case shelf-stable COGS logic")[1]
+          .split("Economics target")[0]
+      : "";
+    const launchTables = parseMdTables(shelfStableSection);
+    const boosterTable = launchTables.find((table) => {
+      const normalizedHeaders = table.headers.map((h) => h.toLowerCase());
+      return (
+        normalizedHeaders.some((h) => h.includes("cost block")) &&
+        normalizedHeaders.some((h) => h.includes("base estimate"))
+      );
+    });
+
+    if (boosterTable) {
+      const components = [];
+      let totalCOGS = 0;
+
+      for (const row of boosterTable.rows) {
+        const name = Object.values(row)[0] || "";
+        const cost = parseMNT(Object.values(row)[1] || "");
+
+        if (name.includes("Sold-unit COGS")) {
+          if (cost) totalCOGS = cost;
+          continue;
+        }
+
+        if (cost !== null) {
+          components.push({ name: name.replace(/\*\*/g, ""), cost });
+        }
+      }
+
+      if (components.length && totalCOGS) {
+        results.push({ components, totalCOGS });
+      }
+    }
+  }
+
   console.log(`   Found ${results.length} product cost tables`);
+  if (fs.existsSync(CONFIG_PATH)) {
+    const configProductCount = countConfigProducts(fs.readFileSync(CONFIG_PATH, "utf-8"));
+    if (configProductCount && configProductCount !== results.length) {
+      console.warn(
+        `   ⚠ Blueprint has ${results.length} product tables, but config.ts has ${configProductCount} products. Product sync is report-only until the current launch SKU source is normalized.`
+      );
+    }
+  }
   results.forEach((r, i) => {
     console.log(
       `   Product ${i + 1}: ${r.components.length} components, COGS = ${r.totalCOGS}₮`
@@ -195,7 +298,7 @@ function parseStartupCosts() {
 
 function parseTeam() {
   console.log("\n👥 Parsing team...");
-  const md = readMd("../README.md") || readMd("README.md");
+  const md = readMd("README.md");
   if (!md) return null;
 
   const tables = parseMdTables(md);
@@ -260,11 +363,24 @@ function patchConfig(data) {
 
   // Patch startup costs
   if (data.costs) {
+    const existingCosts = parseExistingStartupCosts(configSrc);
+    if (existingCosts.length && existingCosts.length !== data.costs.length) {
+      throw new Error(
+        `Refusing to patch startupCosts: blueprint has ${data.costs.length} rows but config.ts has ${existingCosts.length}.`
+      );
+    }
+
     const newCosts = data.costs
-      .map((c) => {
+      .map((c, index) => {
+        const existing = existingCosts[index] ?? {};
         const lowStr = c.low.toLocaleString("en-US").replace(/,/g, "_");
         const highStr = c.high.toLocaleString("en-US").replace(/,/g, "_");
-        return `    { category: "${c.category}", low: ${lowStr}, high: ${highStr} },`;
+        const category = existing.category ?? c.category;
+        const key = existing.key ?? category.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        const note =
+          existing.note ??
+          "Synced from blueprint. Add a human-readable note before publishing.";
+        return `    { key: ${quoteTs(key)}, category: ${quoteTs(category)}, low: ${lowStr}, high: ${highStr}, note: ${quoteTs(note)} },`;
       })
       .join("\n");
 

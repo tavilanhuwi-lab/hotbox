@@ -10,6 +10,7 @@
 |---|---|---|
 | Pitch Deck | `docs/pitch-deck/` | 🔲 Draft |
 | Financial Model | `docs/financial-model/` | 🔲 Draft |
+| Launch Economics Authority | `docs/financial-model/launch-economics-plan.md` | ✅ Current |
 | Operations | `docs/operations/` | 🔲 Planning |
 | Product Line | `docs/product/` | 🔲 R&D |
 | Marketing | `marketing/` | 🔲 Planning |

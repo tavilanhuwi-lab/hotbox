@@ -3,6 +3,12 @@
 > All prices in MNT (₮). Based on pre-pilot estimates.
 > These MUST be validated with actual production data during pilot.
 
+> Current status: pre-pilot draft. Use `launch-economics-plan.md` for the
+> current launch decision. The 2,500₮ chilled Classic COGS and 200₮ labor
+> assumptions are not safe for investor, retailer, or scale planning until
+> supplier quotes, real batch labor, shrink, cold delivery, and lab/QA costs are
+> measured.
+
 ---
 
 ## Classic Box (Ajitama + Chashu + Green Mix)

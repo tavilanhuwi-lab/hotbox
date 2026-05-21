@@ -25,6 +25,10 @@ const CONFIG_PATH = path.resolve(import.meta.dirname, "../src/lib/config.ts");
 // Simple config extractor — reads the raw numbers from config.ts
 function extractConfigValues() {
   const src = fs.readFileSync(CONFIG_PATH, "utf-8");
+  const referenceProduct = parseInt(
+    src.match(/referenceProduct:\s*(\d+)/)?.[1] ?? "-1",
+    10
+  );
 
   // Find the products array and extract top-level objects using bracket depth
   const productsStart = src.indexOf("products: [");
@@ -41,7 +45,11 @@ function extractConfigValues() {
       const nameMatch = block.match(/name:\s*"([^"]+)"/);
       const name = nameMatch ? nameMatch[1] : "Unknown";
 
-      const unitCosts = [...block.matchAll(/unitCost:\s*(\d+)/g)].map((m) =>
+      const componentsSection = block.slice(
+        block.indexOf("components:"),
+        block.indexOf("packaging:")
+      );
+      const unitCosts = [...componentsSection.matchAll(/unitCost:\s*(\d+)/g)].map((m) =>
         parseInt(m[1])
       );
       const laborMatch = block.match(/laborCost:\s*(\d+)/);
@@ -80,19 +88,63 @@ function extractConfigValues() {
     }
   }
 
-  // Extract startup costs
-  const costMatches = [
-    ...src.matchAll(
-      /category:\s*"([^"]+)".*?low:\s*([\d_]+).*?high:\s*([\d_]+)/g
-    ),
-  ];
-  const startupCosts = costMatches.map((m) => ({
-    category: m[1],
-    low: parseInt(m[2].replace(/_/g, "")),
-    high: parseInt(m[3].replace(/_/g, "")),
-  }));
+  const startupCosts = [];
+  const costsStart = src.indexOf("startupCosts: [");
+  if (costsStart !== -1) {
+    const costBlocks = extractTopLevelObjects(
+      src,
+      costsStart + "startupCosts: [".length
+    );
+    for (const block of costBlocks) {
+      const key = block.match(/key:\s*"([^"]+)"/)?.[1] ?? "";
+      const category = block.match(/category:\s*"([^"]+)"/)?.[1] ?? "Unknown";
+      const low = parseInt(
+        block.match(/low:\s*([\d_]+)/)?.[1]?.replace(/_/g, "") ?? "0",
+        10
+      );
+      const high = parseInt(
+        block.match(/high:\s*([\d_]+)/)?.[1]?.replace(/_/g, "") ?? "0",
+        10
+      );
+      startupCosts.push({ key, category, low, high });
+    }
+  }
 
-  return { products, startupCosts };
+  const revenueScenarios = [];
+  const revenueStart = src.indexOf("revenueScenarios: [");
+  if (revenueStart !== -1) {
+    const revenueBlocks = extractTopLevelObjects(
+      src,
+      revenueStart + "revenueScenarios: [".length
+    );
+    for (const block of revenueBlocks) {
+      revenueScenarios.push({
+        name: block.match(/name:\s*"([^"]+)"/)?.[1] ?? "Unknown",
+        stores: parseInt(block.match(/stores:\s*(\d+)/)?.[1] ?? "0", 10),
+        unitsPerStorePerDay: parseInt(
+          block.match(/unitsPerStorePerDay:\s*(\d+)/)?.[1] ?? "0",
+          10
+        ),
+        daysPerMonth: parseInt(
+          block.match(/daysPerMonth:\s*(\d+)/)?.[1] ?? "0",
+          10
+        ),
+        fixedCosts: parseInt(
+          block.match(/fixedCosts:\s*(\d+)/)?.[1] ?? "0",
+          10
+        ),
+        spoilageRate: parseFloat(
+          block.match(/spoilageRate:\s*([\d.]+)/)?.[1] ?? "NaN"
+        ),
+        plannedTeamSize: parseInt(
+          block.match(/plannedTeamSize:\s*(\d+)/)?.[1] ?? "0",
+          10
+        ),
+      });
+    }
+  }
+
+  return { products, referenceProduct, revenueScenarios, startupCosts };
 }
 
 /**
@@ -145,11 +197,19 @@ function pass(msg) {
 
 console.log("\n🔍 HOT-BOX Config Validation\n");
 
-const { products, startupCosts } = extractConfigValues();
+const { products, referenceProduct, revenueScenarios, startupCosts } = extractConfigValues();
 
 // ─── Product checks ─────────────────────────────────────────────────────────
 
 console.log("📦 Products:");
+if (products.length === 0) {
+  fail("No products found in config");
+}
+if (referenceProduct < 0 || referenceProduct >= products.length) {
+  fail(
+    `referenceProduct index ${referenceProduct} is out of range for ${products.length} products`
+  );
+}
 for (const p of products) {
   console.log(`\n  ${p.name}:`);
 
@@ -179,6 +239,41 @@ for (const p of products) {
   if (p.materialsCost === 0) warn(`Materials cost is 0 — are components set?`);
 }
 
+// ─── Revenue scenario checks ────────────────────────────────────────────────
+
+console.log("\n\n📈 Revenue Scenarios:");
+if (revenueScenarios.length === 0) {
+  fail("No revenue scenarios found in config");
+} else {
+  const refProduct = products[referenceProduct];
+  for (const scenario of revenueScenarios) {
+    console.log(`\n  ${scenario.name}:`);
+    if (scenario.stores <= 0) fail("stores must be > 0");
+    else pass(`stores = ${scenario.stores}`);
+    if (scenario.unitsPerStorePerDay <= 0) fail("unitsPerStorePerDay must be > 0");
+    if (scenario.daysPerMonth <= 0) fail("daysPerMonth must be > 0");
+    if (scenario.fixedCosts <= 0) fail("fixedCosts must be > 0");
+    if (!Number.isFinite(scenario.spoilageRate) || scenario.spoilageRate < 0 || scenario.spoilageRate >= 1) {
+      fail(`spoilageRate (${scenario.spoilageRate}) must be >= 0 and < 1`);
+    }
+    if (![1, 2, 3].includes(scenario.plannedTeamSize)) {
+      fail(`plannedTeamSize (${scenario.plannedTeamSize}) must be 1, 2, or 3`);
+    }
+
+    if (refProduct && scenario.spoilageRate >= 0 && scenario.spoilageRate < 1) {
+      const contribution =
+        refProduct.wholesale - refProduct.totalCOGS / (1 - scenario.spoilageRate);
+      if (!Number.isFinite(contribution) || contribution <= 0) {
+        fail(
+          `reference SKU contribution after spoilage is ${contribution.toFixed?.(0) ?? contribution}₮`
+        );
+      } else {
+        pass(`reference SKU contribution after spoilage = ${Math.round(contribution).toLocaleString()}₮`);
+      }
+    }
+  }
+}
+
 // ─── Startup cost checks ────────────────────────────────────────────────────
 
 console.log("\n\n💰 Startup Costs:");
@@ -187,11 +282,18 @@ if (startupCosts.length === 0) {
 } else {
   const totalLow = startupCosts.reduce((s, c) => s + c.low, 0);
   const totalHigh = startupCosts.reduce((s, c) => s + c.high, 0);
+  const keys = new Set();
 
   for (const c of startupCosts) {
+    if (!c.key) fail(`${c.category}: missing stable key`);
+    if (keys.has(c.key)) fail(`${c.category}: duplicate startup cost key ${c.key}`);
+    keys.add(c.key);
     if (c.low > c.high)
       fail(`${c.category}: low (${c.low}) > high (${c.high})`);
     if (c.low <= 0) warn(`${c.category}: low estimate is 0 or negative`);
+  }
+  if (!keys.has("working-capital")) {
+    fail('startupCosts must include key: "working-capital" for runway math');
   }
 
   pass(

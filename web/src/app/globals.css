@@ -56,6 +56,8 @@
   --color-steam: #A8DADC;
   --color-steam-dim: #A8DADC15;
   --color-warm-white: #F1FAEE;
+  --color-sage: #8FB996;
+  --color-sage-dim: #8FB99618;
 }
 
 /* HOT-BOX Dark theme (default) */
@@ -83,7 +85,7 @@
   --chart-3: #A8DADC;
   --chart-4: #F1FAEE;
   --chart-5: #888888;
-  --radius: 0.75rem;
+  --radius: 0.5rem;
   --sidebar: #0A0A0A;
   --sidebar-foreground: #F1FAEE;
   --sidebar-primary: #E63946;

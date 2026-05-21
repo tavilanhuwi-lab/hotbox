@@ -1,66 +1,103 @@
-import { TIMELINE } from "@/lib/data";
+import { Flag, Target } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { LAUNCH_STAGES, PILOT_GATES } from "@/lib/data";
 
 export function TimelineSection() {
   return (
-    <section id="timeline" className="relative py-24">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="flex items-center gap-3 mb-3">
-          <span className="text-fire text-sm font-medium tracking-widest uppercase">04</span>
-          <div className="h-px flex-1 bg-gradient-to-r from-fire/30 to-transparent max-w-[80px]" />
-        </div>
-        <h2 className="font-[var(--font-heading)] text-3xl sm:text-4xl font-bold text-warm-white mb-2">
-          Timeline
-        </h2>
-        <p className="text-white/50 max-w-xl mb-12">
-          From concept to 50+ stores in 4 months. Working backwards from a summer 2026 launch.
-        </p>
-
-        <div className="relative">
-          {/* Vertical line */}
-          <div className="absolute left-[19px] top-0 bottom-0 w-px bg-gradient-to-b from-fire/40 via-gold/30 to-transparent hidden sm:block" />
-
-          <div className="space-y-6">
-            {TIMELINE.map((item, i) => (
-              <div key={item.month} className="relative flex gap-6 group">
-                {/* Dot */}
-                <div className="relative z-10 flex-shrink-0 mt-1">
-                  <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold transition-all duration-300 ${
-                      item.status === "active"
-                        ? "bg-fire/20 text-fire border border-fire/30 glow-fire"
-                        : "bg-white/5 text-white/30 border border-white/10 group-hover:border-white/20"
-                    }`}
-                  >
-                    {String(i + 1).padStart(2, "0")}
-                  </div>
-                </div>
-
-                {/* Content */}
-                <div
-                  className={`flex-1 p-5 rounded-xl border transition-all duration-300 ${
-                    item.status === "active"
-                      ? "bg-fire/5 border-fire/15"
-                      : "bg-white/[0.02] border-white/5 group-hover:bg-white/[0.04]"
-                  }`}
-                >
-                  <div className="flex items-center gap-3 mb-1">
-                    <span className={`text-sm font-bold ${item.status === "active" ? "text-fire" : "text-gold"}`}>
-                      {item.month}
-                    </span>
-                    {item.status === "active" && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider rounded-full bg-fire/15 text-fire border border-fire/20 animate-subtle-pulse">
-                        <span className="w-1 h-1 rounded-full bg-fire" />
-                        Current
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-white/60 text-sm">{item.task}</p>
-                </div>
-              </div>
-            ))}
+    <section id="launch" className="relative border-y border-white/10 bg-white/[0.02] py-24">
+      <div className="mx-auto flex max-w-7xl flex-col gap-12 px-4 sm:px-6">
+        <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
+          <div className="flex flex-col gap-4">
+            <SectionKicker number="04" label="Нээлтийн стратеги" />
+            <h2 className="font-heading text-4xl font-bold tracking-normal text-warm-white sm:text-5xl">
+              Мэдрэмжээр биш, шалгуураар нээлт хийх.
+            </h2>
+            <p className="max-w-2xl text-lg leading-8 text-white/65">
+              Бүтээгдэхүүн хийж, бичлэг оруулж шууд өсөх нь зөв зам биш. Эхлээд нотолгоо, зөвшөөрөл, хувийн үйлдвэрлэл, жижиглэнгийн туршилт, дараа нь хяналттай өргөжилт байх ёстой.
+            </p>
           </div>
+
+          <Card className="border-primary/20 bg-card/75">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Target aria-hidden="true" />
+                Туршилтыг давах шалгуур
+              </CardTitle>
+              <CardDescription>
+                Туршилт эдгээр нөхцлийг хангах хүртэл бүү өргөжүүл.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              {PILOT_GATES.map((gate) => (
+                <div key={gate.metric} className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-semibold text-warm-white">{gate.metric}</p>
+                    <Badge variant="outline" className="border-gold/25 bg-gold/10 text-gold">
+                      {gate.target}
+                    </Badge>
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-white/55">{gate.why}</p>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-5">
+          {LAUNCH_STAGES.map((stage, index) => (
+            <Card key={stage.stage} className="border-white/10 bg-card/75">
+              <CardContent className="grid gap-6 p-5 lg:grid-cols-[12rem_1fr_18rem] lg:items-start">
+                <div className="flex items-start gap-4">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-sm font-bold text-primary">
+                    {String(index).padStart(2, "0")}
+                  </span>
+                  <div>
+                    <p className="font-semibold text-warm-white">{stage.stage}</p>
+                    <p className="mt-1 text-sm text-gold">{stage.timing}</p>
+                  </div>
+                </div>
+
+                <div className="grid gap-3">
+                  <p className="text-sm leading-6 text-white/65">{stage.objective}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {stage.actions.map((action) => (
+                      <Badge key={action} variant="outline" className="border-white/15 bg-white/[0.03] text-white/55">
+                        {action}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-lg border border-steam/20 bg-steam/10 p-4">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-steam">
+                    <Flag aria-hidden="true" />
+                    Давах шалгуур
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-white/60">{stage.passGate}</p>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       </div>
     </section>
+  );
+}
+
+function SectionKicker({ number, label }: { number: string; label: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-sm font-medium uppercase tracking-widest text-primary">{number}</span>
+      <span className="h-px w-20 bg-gradient-to-r from-primary/50 to-transparent" />
+      <span className="text-sm uppercase tracking-widest text-white/55">{label}</span>
+    </div>
   );
 }

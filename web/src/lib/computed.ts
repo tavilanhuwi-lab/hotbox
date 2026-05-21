@@ -1,52 +1,96 @@
-/**
- * Computation engine — derives ALL display values from config.
- *
- * Rule: Components NEVER do math. They receive pre-computed, formatted values.
- *       When config changes, everything re-computes automatically.
- */
-
 import config from "./config";
 import type {
-  ProjectConfig,
-  ProductConfig,
+  ComputedFinancials,
   ComputedProduct,
   ComputedRevenuePhase,
   ComputedStartupCost,
-  ComputedFinancials,
+  ProductConfig,
+  RevenueScenario,
+  SensitivityCell,
 } from "./types";
-import { formatMNT, formatUSDRange, formatPct, formatMeal } from "./format";
+import { formatMeal, formatMNT, formatPct, formatUSDRange } from "./format";
 
-// ─── Product Economics ──────────────────────────────────────────────────────
-
-function computeProductCOGS(product: ProductConfig): {
-  materialsCost: number;
-  packagingCost: number;
-  totalCOGS: number;
-} {
-  const materialsCost = product.components.reduce((sum, c) => sum + c.unitCost, 0);
+function computeProductCOGS(product: ProductConfig) {
+  const materialsCost = product.components.reduce((sum, component) => sum + component.unitCost, 0);
   const packagingCost =
     product.packaging.vacuumBags.count * product.packaging.vacuumBags.unitCost +
     product.packaging.outerBox +
     product.packaging.label;
   const totalCOGS = materialsCost + packagingCost + product.laborCost;
+
   return { materialsCost, packagingCost, totalCOGS };
+}
+
+function assertFiniteNumber(value: number, label: string) {
+  if (!Number.isFinite(value)) {
+    throw new Error(`Invalid HOT-BOX config: ${label} must be finite.`);
+  }
+}
+
+function assertPositiveNumber(value: number, label: string) {
+  assertFiniteNumber(value, label);
+  if (value <= 0) {
+    throw new Error(`Invalid HOT-BOX config: ${label} must be greater than 0.`);
+  }
+}
+
+function getReferenceProduct(products: ComputedProduct[]) {
+  if (products.length === 0) {
+    throw new Error("Invalid HOT-BOX config: at least one product is required.");
+  }
+
+  const product = products[config.referenceProduct];
+  if (!product) {
+    throw new Error(
+      `Invalid HOT-BOX config: referenceProduct index ${config.referenceProduct} is out of range.`
+    );
+  }
+
+  return product;
+}
+
+function getPilotScenario() {
+  const scenario = config.revenueScenarios[0];
+  if (!scenario) {
+    throw new Error("Invalid HOT-BOX config: at least one revenue scenario is required.");
+  }
+
+  return scenario;
+}
+
+function validateScenario(scenario: RevenueScenario) {
+  assertPositiveNumber(scenario.stores, `${scenario.name}.stores`);
+  assertPositiveNumber(scenario.unitsPerStorePerDay, `${scenario.name}.unitsPerStorePerDay`);
+  assertPositiveNumber(scenario.daysPerMonth, `${scenario.name}.daysPerMonth`);
+  assertPositiveNumber(scenario.fixedCosts, `${scenario.name}.fixedCosts`);
+
+  if (scenario.spoilageRate < 0 || scenario.spoilageRate >= 1) {
+    throw new Error(
+      `Invalid HOT-BOX config: ${scenario.name}.spoilageRate must be >= 0 and < 1.`
+    );
+  }
 }
 
 function computeProduct(product: ProductConfig): ComputedProduct {
   const { materialsCost, packagingCost, totalCOGS } = computeProductCOGS(product);
-  const wholesaleMargin = (product.wholesalePrice - totalCOGS) / product.wholesalePrice;
-  const retailMargin = (product.retailPrice - totalCOGS) / product.retailPrice;
+  const producerMargin = (product.wholesalePrice - totalCOGS) / product.wholesalePrice;
+  const retailerMargin = (product.retailPrice - product.wholesalePrice) / product.retailPrice;
 
   return {
     name: product.name,
-    emoji: product.emoji,
-    contents: product.components.map((c) => `${c.name} (${c.description})`),
-    pairs: product.pairsWith,
+    role: product.role,
+    launchStatus: product.launchStatus,
+    shortDescription: product.shortDescription,
+    contents: product.components.map((component) => `${component.qty} ${component.name} - ${component.description}`),
+    pairings: product.pairings,
+    buyerNotes: product.buyerNotes,
+    riskNotes: product.riskNotes,
     price: formatMNT(product.retailPrice, { compact: false }),
+    wholesale: formatMNT(product.wholesalePrice, { compact: false }),
     cogs: formatMNT(totalCOGS, { compact: false }),
-    margin: formatPct(wholesaleMargin),
+    producerMargin: formatPct(producerMargin),
+    retailerMargin: formatPct(retailerMargin),
     color: product.color,
-    phase: product.phase,
     raw: {
       materialsCost,
       packagingCost,
@@ -54,133 +98,206 @@ function computeProduct(product: ProductConfig): ComputedProduct {
       totalCOGS,
       wholesalePrice: product.wholesalePrice,
       retailPrice: product.retailPrice,
-      wholesaleMargin,
-      retailMargin,
+      producerMargin,
+      retailerMargin,
     },
   };
 }
 
-// ─── Revenue Scenarios ──────────────────────────────────────────────────────
+function capacityForTeam(teamSize: RevenueScenario["plannedTeamSize"]) {
+  const capacity = config.productionCapacity.find((item) => item.teamSize === teamSize);
+  return capacity?.dailyHigh ?? 0;
+}
 
 function computeRevenuePhase(
-  scenario: ProjectConfig["revenueScenarios"][number],
-  refProductCOGS: number,
-  refProductWholesale: number
+  scenario: RevenueScenario,
+  refProduct: ComputedProduct
 ): ComputedRevenuePhase {
-  const monthlyUnits = scenario.stores * scenario.unitsPerStorePerDay * scenario.daysPerMonth;
-  const grossRevenue = monthlyUnits * refProductWholesale;
-  // COGS includes spoilage: we produce more than we sell
-  const productionUnits = monthlyUnits * (1 + scenario.spoilageRate);
-  const cogs = productionUnits * refProductCOGS;
-  const grossProfit = grossRevenue - cogs;
+  validateScenario(scenario);
+  const soldUnits = scenario.stores * scenario.unitsPerStorePerDay * scenario.daysPerMonth;
+  const productionUnits = Math.ceil(soldUnits / (1 - scenario.spoilageRate));
+  const grossRevenue = soldUnits * refProduct.raw.wholesalePrice;
+  const cogsAfterSpoilage = productionUnits * refProduct.raw.totalCOGS;
+  const grossProfit = grossRevenue - cogsAfterSpoilage;
   const netProfit = grossProfit - scenario.fixedCosts;
-
-  let status: "loss" | "breakeven" | "profit";
-  if (netProfit < -100_000) status = "loss";
-  else if (netProfit > 100_000) status = "profit";
-  else status = "breakeven";
+  const requiredDailyCapacity = scenario.stores * scenario.unitsPerStorePerDay;
+  const availableDailyCapacity = capacityForTeam(scenario.plannedTeamSize);
+  const capacityGap = requiredDailyCapacity - availableDailyCapacity;
+  const utilization = availableDailyCapacity > 0 ? requiredDailyCapacity / availableDailyCapacity : Infinity;
+  const capacityStatus =
+    capacityGap > 0 ? "blocked" : utilization >= 0.85 ? "tight" : "feasible";
 
   return {
-    phase: scenario.name,
-    months: scenario.months,
+    name: scenario.name,
+    phase: scenario.phase,
+    durationMonths: scenario.durationMonths,
     stores: scenario.stores,
-    unitsDay: scenario.unitsPerStorePerDay,
-    monthlyUnits,
+    unitsPerStorePerDay: scenario.unitsPerStorePerDay,
+    daysPerMonth: scenario.daysPerMonth,
+    soldUnits,
+    productionUnits,
     grossRevenue,
-    cogs,
+    cogsAfterSpoilage,
     grossProfit,
     fixedCosts: scenario.fixedCosts,
     netProfit,
-    monthlyNet: formatMNT(netProfit),
-    status,
+    requiredDailyCapacity,
+    availableDailyCapacity,
+    capacityGap,
+    capacityStatus,
+    plannedTeamSize: scenario.plannedTeamSize,
+    formatted: {
+      grossRevenue: formatMNT(grossRevenue),
+      cogsAfterSpoilage: formatMNT(cogsAfterSpoilage),
+      grossProfit: formatMNT(grossProfit),
+      fixedCosts: formatMNT(scenario.fixedCosts),
+      netProfit: formatMNT(netProfit, { forceSign: true }),
+      productionUnits: productionUnits.toLocaleString("en-US"),
+    },
+    note: scenario.note,
   };
 }
 
-// ─── Startup Costs ──────────────────────────────────────────────────────────
+function computeStartupCosts(): ComputedStartupCost[] {
+  const totalHigh = config.startupCosts.reduce((sum, item) => sum + item.high, 0);
+  assertPositiveNumber(totalHigh, "startupCosts total high");
 
-function computeStartupCosts(costs: ProjectConfig["startupCosts"]): ComputedStartupCost[] {
-  const totalHigh = costs.reduce((sum, c) => sum + c.high, 0);
-
-  return costs.map((cost) => ({
-    category: cost.category,
-    low: formatMNT(cost.low),
-    high: formatMNT(cost.high),
-    pct: Math.round((cost.high / totalHigh) * 100),
-    rawLow: cost.low,
-    rawHigh: cost.high,
+  return config.startupCosts.map((item) => ({
+    category: item.category,
+    low: formatMNT(item.low),
+    high: formatMNT(item.high),
+    pct: Math.min(100, Math.max(0, Math.round((item.high / totalHigh) * 100))),
+    note: item.note,
+    rawLow: item.low,
+    rawHigh: item.high,
   }));
 }
 
-// ─── Aggregate Financials ───────────────────────────────────────────────────
+function findInvestmentPayback(phases: ComputedRevenuePhase[], startupMidpoint: number) {
+  let month = 0;
+  let cumulative = -startupMidpoint;
 
-function computeFinancials(cfg: ProjectConfig, refProduct: ComputedProduct, phases: ComputedRevenuePhase[]): ComputedFinancials {
-  const totalLow = cfg.startupCosts.reduce((sum, c) => sum + c.low, 0);
-  const totalHigh = cfg.startupCosts.reduce((sum, c) => sum + c.high, 0);
+  for (const phase of phases) {
+    for (let i = 0; i < phase.durationMonths; i++) {
+      month += 1;
+      cumulative += phase.netProfit;
+      if (cumulative >= 0) {
+        return {
+          label: `Month ${month}`,
+          month,
+          cumulativeAfterPlan: formatMNT(cumulative, { forceSign: true }),
+        };
+      }
+    }
+  }
 
-  const profitPerUnit = refProduct.raw.wholesalePrice - refProduct.raw.totalCOGS;
-  // Base case fixed costs from first profitable scenario
-  const baseFixedCosts = cfg.revenueScenarios[0]?.fixedCosts ?? 3_000_000;
-  const breakevenUnits = Math.ceil(baseFixedCosts / profitPerUnit);
+  return {
+    label: "Not paid back inside current plan",
+    month: null,
+    cumulativeAfterPlan: formatMNT(cumulative, { forceSign: true }),
+  };
+}
 
-  // Find which phase first breaks even
-  const breakevenPhaseIdx = phases.findIndex((p) => p.status !== "loss");
-  const breakevenPhase = phases[breakevenPhaseIdx];
-  const breakevenLabel = breakevenPhase
-    ? `${breakevenPhase.months} (Base Case)`
-    : "Not yet projected";
-
-  // Year 1 cumulative (simplified: 2 months pilot, 2 growth, 8 scale)
-  const monthWeights = [2, 2, 8]; // months per phase
-  let year1Cumulative = 0;
-  phases.forEach((p, i) => {
-    const months = monthWeights[i] ?? 0;
-    year1Cumulative += p.netProfit * months;
-  });
+function computeFinancials(
+  refProduct: ComputedProduct,
+  phases: ComputedRevenuePhase[]
+): ComputedFinancials {
+  const totalLow = config.startupCosts.reduce((sum, item) => sum + item.low, 0);
+  const totalHigh = config.startupCosts.reduce((sum, item) => sum + item.high, 0);
+  const midpoint = Math.round((totalLow + totalHigh) / 2);
+  const pilot = getPilotScenario();
+  const contributionAfterSpoilage =
+    refProduct.raw.wholesalePrice - refProduct.raw.totalCOGS / (1 - pilot.spoilageRate);
+  assertPositiveNumber(contributionAfterSpoilage, "reference product contribution after spoilage");
+  const breakEvenUnitsPerMonth = Math.ceil(pilot.fixedCosts / contributionAfterSpoilage);
+  const breakEvenUnitsPerDay = Math.ceil(breakEvenUnitsPerMonth / pilot.daysPerMonth);
+  const workingCapital = config.startupCosts.find((item) => item.key === "working-capital")?.high ?? 0;
+  const pilotBurn = Math.abs(phases[0]?.netProfit ?? 0);
+  const runwayMonths = pilotBurn > 0 ? Number((workingCapital / pilotBurn).toFixed(1)) : 0;
 
   return {
     startupCost: {
       low: formatMNT(totalLow),
       high: formatMNT(totalHigh),
-      usd: formatUSDRange(totalLow, totalHigh, cfg.currency.usdRate),
+      midpoint: formatMNT(midpoint),
+      usd: formatUSDRange(totalLow, totalHigh, config.currency.usdRate),
       rawLow: totalLow,
       rawHigh: totalHigh,
+      rawMidpoint: midpoint,
     },
     unitEconomics: {
       productionCost: formatMNT(refProduct.raw.totalCOGS, { compact: false }),
       wholesale: formatMNT(refProduct.raw.wholesalePrice, { compact: false }),
       retail: formatMNT(refProduct.raw.retailPrice, { compact: false }),
-      grossMargin: refProduct.margin,
-      consumerMeal: formatMeal(cfg.avgRamenPrice, refProduct.raw.retailPrice),
+      consumerMeal: formatMeal(config.avgRamenPrice, refProduct.raw.retailPrice),
+      contributionAfterSpoilage: formatMNT(contributionAfterSpoilage, { compact: false }),
+      producerMargin: refProduct.producerMargin,
+      retailerMargin: refProduct.retailerMargin,
+      rawContributionAfterSpoilage: contributionAfterSpoilage,
     },
-    breakeven: breakevenLabel,
-    breakevenUnitsPerMonth: breakevenUnits,
-    year1Revenue: `${formatMNT(year1Cumulative)} cumulative (Base)`,
+    breakEven: {
+      unitsPerMonth: breakEvenUnitsPerMonth,
+      unitsPerDay: breakEvenUnitsPerDay,
+      formula: "fixed costs / (wholesale - COGS / (1 - spoilage))",
+    },
+    payback: findInvestmentPayback(phases, midpoint),
+    runway: {
+      months: runwayMonths,
+      label: `${runwayMonths} months at pilot burn`,
+    },
   };
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// PUBLIC API — Everything components import comes from here
-// ═══════════════════════════════════════════════════════════════════════════════
+function computeSensitivity(refProduct: ComputedProduct): SensitivityCell[] {
+  const spoilageRates = [0.05, 0.1, 0.15, 0.25];
+  const unitsPerStoreOptions = [3, 5, 8];
+  const pilot = getPilotScenario();
+  const fixedCosts = pilot.fixedCosts;
+  const daysPerMonth = pilot.daysPerMonth;
 
-export const PRODUCTS: ComputedProduct[] = config.products.map(computeProduct);
+  return spoilageRates.flatMap((spoilageRate) =>
+    unitsPerStoreOptions.map((unitsPerStorePerDay) => {
+      const contribution = refProduct.raw.wholesalePrice - refProduct.raw.totalCOGS / (1 - spoilageRate);
+      assertPositiveNumber(contribution, `sensitivity contribution at ${spoilageRate}`);
+      const monthlyUnitsNeeded = Math.ceil(fixedCosts / contribution);
+      const dailyUnitsNeeded = Math.ceil(monthlyUnitsNeeded / daysPerMonth);
 
-const refProduct = PRODUCTS[config.referenceProduct] ?? PRODUCTS[0];
-const refCOGS = refProduct.raw.totalCOGS;
-const refWholesale = refProduct.raw.wholesalePrice;
+      return {
+        spoilageRate,
+        unitsPerStorePerDay,
+        storesNeededForBreakeven: Math.ceil(dailyUnitsNeeded / unitsPerStorePerDay),
+        dailyUnitsNeeded,
+        contribution: formatMNT(contribution, { compact: false }),
+      };
+    })
+  );
+}
 
-export const REVENUE_PHASES: ComputedRevenuePhase[] = config.revenueScenarios.map((s) =>
-  computeRevenuePhase(s, refCOGS, refWholesale)
-);
-
-export const STARTUP_COSTS: ComputedStartupCost[] = computeStartupCosts(config.startupCosts);
-
-export const FINANCIALS: ComputedFinancials = computeFinancials(config, refProduct, REVENUE_PHASES);
-
-// Pass-through exports (no computation needed)
 export const BRAND = config.brand;
-export const TIMELINE = config.timeline;
+export const MARKET_PROOF = config.marketProof;
+export const BUYER = config.buyer;
+export const PRODUCTS: ComputedProduct[] = config.products.map(computeProduct);
+export const PRODUCTION_CAPACITY = config.productionCapacity;
+export const REQUIREMENT_GROUPS = config.requirementGroups;
+export const SUPPLIER_NEEDS = config.supplierNeeds;
+export const WORKFLOW = config.workflow;
+export const PILOT_GATES = config.pilotGates;
+export const LAUNCH_STAGES = config.launchStages;
 export const TEAM = config.team;
 export const MARKETING_PHASES = config.marketing;
-export const DIRECTORY_SECTIONS = config.directory;
-export const SHELF_LIFE_DAYS = config.shelfLifeDays;
+export const RESEARCH_GAPS = config.researchGaps;
+export const SOURCE_NOTES = config.sourceNotes;
+export const TARGET_SHELF_LIFE_DAYS = config.targetShelfLifeDays;
 export const READY_TIME_SECONDS = config.readyTimeSeconds;
+
+export const REFERENCE_PRODUCT = getReferenceProduct(PRODUCTS);
+export const PILOT_SCENARIO = getPilotScenario();
+
+export const REVENUE_PHASES: ComputedRevenuePhase[] = config.revenueScenarios.map((scenario) =>
+  computeRevenuePhase(scenario, REFERENCE_PRODUCT)
+);
+export const STARTUP_COSTS: ComputedStartupCost[] = computeStartupCosts();
+export const FINANCIALS: ComputedFinancials = computeFinancials(REFERENCE_PRODUCT, REVENUE_PHASES);
+export const SENSITIVITY: SensitivityCell[] = computeSensitivity(REFERENCE_PRODUCT);
+
+export { default as config } from "./config";

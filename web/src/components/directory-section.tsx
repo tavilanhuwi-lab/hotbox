@@ -1,93 +1,109 @@
-import { Card, CardContent } from "@/components/ui/card";
+import { ExternalLink, SearchCheck } from "lucide-react";
+
 import { Badge } from "@/components/ui/badge";
-import { DIRECTORY_SECTIONS } from "@/lib/data";
-import { FolderOpen } from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { RESEARCH_GAPS, SOURCE_NOTES } from "@/lib/data";
+
+const riskClass = {
+  critical: "border-primary/30 bg-primary/10 text-primary",
+  high: "border-gold/25 bg-gold/10 text-gold",
+  medium: "border-steam/25 bg-steam/10 text-steam",
+};
 
 export function DirectorySection() {
   return (
-    <section id="directory" className="relative py-24 bg-gradient-to-b from-transparent via-steam/[0.02] to-transparent">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="flex items-center gap-3 mb-3">
-          <span className="text-fire text-sm font-medium tracking-widest uppercase">07</span>
-          <div className="h-px flex-1 bg-gradient-to-r from-fire/30 to-transparent max-w-[80px]" />
-        </div>
-        <h2 className="font-[var(--font-heading)] text-3xl sm:text-4xl font-bold text-warm-white mb-2">
-          Project Directory
-        </h2>
-        <p className="text-white/50 max-w-xl mb-12">
-          Complete file tree of the HOT-BOX blueprint. Every document, plan, and research track.
-        </p>
+    <section id="missing" className="relative border-t border-white/10 bg-white/[0.02] py-24">
+      <div className="mx-auto flex max-w-7xl flex-col gap-12 px-4 sm:px-6">
+        <div className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-end">
+          <div className="flex flex-col gap-4">
+            <SectionKicker number="09" label="Дутуу байгаа нотолгоо" />
+            <h2 className="font-heading text-4xl font-bold tracking-normal text-warm-white sm:text-5xl">
+              Нээлтийн өмнө юу дутуу байна вэ.
+            </h2>
+            <p className="max-w-2xl text-lg leading-8 text-white/65">
+              Төсөлд хэрэгтэй төлөвлөгөө, зааврууд аль хэдийн бий. Гэхдээ бодит нотолгоо, бичгээр хийсэн гэрээ хэлцэл болон үйлдвэрлэлийн бодит мэдээлэл хэрэгтэй хэвээр байна.
+            </p>
+          </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {DIRECTORY_SECTIONS.map((section) => (
-            <Card key={section.title} className="bg-card/30 border-white/5 hover:border-steam/20 hover:bg-card/50 transition-all duration-300 group cursor-default">
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg bg-white/5 flex items-center justify-center text-lg group-hover:bg-steam/10 transition-colors">
-                      {section.icon}
-                    </div>
-                    <div>
-                      <h3 className="font-medium text-warm-white text-sm">{section.title}</h3>
-                      <code className="text-[11px] text-white/25 font-mono">{section.path}</code>
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center justify-between">
-                  <Badge variant="outline" className="text-[10px] uppercase tracking-wider bg-white/5 text-white/40 border-white/10">
-                    {section.status}
+          <Card className="border-primary/20 bg-card/75">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <SearchCheck aria-hidden="true" />
+                Шийдвэр гаргах дүрэм
+              </CardTitle>
+              <CardDescription>
+                Вэбсайтыг амлалт үүсгэгч болгон бүү ашигла. Дараа нь юуг батлах ёстойг шалгах жагсаалт болгон ашигла.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm leading-7 text-white/65">
+                Хэрэв ямар нэгэн мэдэгдэл хүнсний аюулгүй байдал, жижиглэн худалдааны зөвшөөрөл эсвэл бэлэн мөнгөнд нөлөөлөх бол түүнд эх сурвалж, огноо, итгэлийн түвшин, эзэмшигч болон дараагийн алхам хэрэгтэй. Бусад бүх зүйлийг таамаглал гэж тэмдэглэх болно.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {RESEARCH_GAPS.map((gap) => (
+            <Card key={gap.title} className="border-white/10 bg-card/75">
+              <CardHeader>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <CardTitle>{gap.title}</CardTitle>
+                  <Badge variant="outline" className={riskClass[gap.risk as keyof typeof riskClass]}>
+                    {gap.risk}
                   </Badge>
-                  <FolderOpen className="w-3.5 h-3.5 text-white/15 group-hover:text-steam/40 transition-colors" />
                 </div>
+                <CardDescription>{gap.missing}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm leading-6 text-white/65">{gap.nextAction}</p>
               </CardContent>
             </Card>
           ))}
         </div>
 
-        {/* File tree */}
-        <Card className="mt-8 bg-card/30 border-white/5">
-          <CardContent className="p-6">
-            <h3 className="text-sm font-bold text-warm-white mb-4 flex items-center gap-2">
-              <span className="text-steam">$</span> Project Structure
-            </h3>
-            <pre className="text-xs text-white/40 font-mono leading-6 overflow-x-auto">
-{`hotbox/
-├── blueprint/
-│   ├── README.md
-│   ├── docs/
-│   │   ├── pitch-deck/
-│   │   │   └── 00-deck-structure.md
-│   │   ├── financial-model/
-│   │   │   ├── unit-economics.md
-│   │   │   ├── startup-costs.md
-│   │   │   └── revenue-projections.md
-│   │   ├── operations/
-│   │   │   ├── equipment-list.md
-│   │   │   ├── food-safety.md
-│   │   │   ├── production-process.md
-│   │   │   └── supply-chain.md
-│   │   └── product/
-│   │       └── product-line.md
-│   ├── marketing/
-│   │   ├── brand-identity.md
-│   │   └── launch-plan.md
-│   ├── research/
-│   │   ├── 01-market-size.md
-│   │   ├── 02-consumer-behavior.md
-│   │   ├── 03-competitive-landscape.md
-│   │   ├── 04-food-safety-regulation.md
-│   │   ├── 05-vacuum-seal-tech.md
-│   │   ├── 06-supply-chain-pricing.md
-│   │   ├── 07-retail-channel-strategy.md
-│   │   ├── 08-viral-food-brands.md
-│   │   ├── 09-pricing-psychology.md
-│   │   └── 10-financial-benchmarks.md
-│   └── assets/
-└── web/  ← you are here`}
-            </pre>
+        <Card className="border-white/10 bg-card/75">
+          <CardHeader>
+            <CardTitle>Одоогийн стратегид ашигласан гадны нотолгоо</CardTitle>
+            <CardDescription>
+              Эдгээр эх сурвалжууд нь зах зээлийн логик болон дүрэм журмын анхааруулгыг дэмжиж байгаа ч бодит баталгаажуулалтыг орлохгүй.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-2">
+            {SOURCE_NOTES.map((source) => (
+              <a
+                key={source.url}
+                href={source.url}
+                target="_blank"
+                rel="noreferrer"
+                className="rounded-lg border border-white/10 bg-white/[0.03] p-4 transition-colors hover:border-steam/25 hover:bg-steam/10"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-semibold text-warm-white">{source.label}</p>
+                  <ExternalLink aria-hidden="true" />
+                </div>
+                <p className="mt-2 text-sm leading-6 text-white/55">{source.detail}</p>
+              </a>
+            ))}
           </CardContent>
         </Card>
       </div>
     </section>
+  );
+}
+
+function SectionKicker({ number, label }: { number: string; label: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-sm font-medium uppercase tracking-widest text-primary">{number}</span>
+      <span className="h-px w-20 bg-gradient-to-r from-primary/50 to-transparent" />
+      <span className="text-sm uppercase tracking-widest text-white/55">{label}</span>
+    </div>
   );
 }

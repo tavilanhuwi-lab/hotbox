@@ -1,78 +1,96 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Flame } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+
 const NAV_LINKS = [
-  { label: "Overview", href: "#overview" },
-  { label: "Products", href: "#products" },
-  { label: "Financials", href: "#financials" },
-  { label: "Timeline", href: "#timeline" },
-  { label: "Team", href: "#team" },
-  { label: "Marketing", href: "#marketing" },
-  { label: "Directory", href: "#directory" },
+  { label: "Худалдан авагч", href: "#buyer" },
+  { label: "Бүтээгч", href: "#builder" },
+  { label: "Тооцоолол", href: "#financials" },
+  { label: "Нээлт", href: "#launch" },
+  { label: "Дутуу зүйлс", href: "#missing" },
+];
+
+const SECTION_IDS = [
+  "missing",
+  "global-market",
+  "marketing",
+  "team",
+  "equipment",
+  "launch",
+  "financials",
+  "builder",
+  "buyer",
+  "overview",
 ];
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
-  const [active, setActive] = useState("");
+  const [active, setActive] = useState("overview");
 
   useEffect(() => {
     const onScroll = () => {
-      setScrolled(window.scrollY > 40);
-      const sections = NAV_LINKS.map((l) => l.href.replace("#", ""));
-      for (const id of [...sections].reverse()) {
-        const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= 120) {
+      setScrolled(window.scrollY > 32);
+
+      for (const id of SECTION_IDS) {
+        const element = document.getElementById(id);
+        if (element && element.getBoundingClientRect().top <= 128) {
           setActive(id);
           break;
         }
       }
     };
+
+    onScroll();
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? "bg-[#0A0A0A]/90 backdrop-blur-xl border-b border-white/5 shadow-lg shadow-black/20"
-          : "bg-transparent"
-      }`}
+      className={cn(
+        "fixed inset-x-0 top-0 z-50 transition-all duration-300",
+        scrolled ? "border-b border-white/10 bg-background/95 shadow-lg shadow-black/20 backdrop-blur-xl" : "bg-background/50 backdrop-blur-sm"
+      )}
     >
-      <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-        <a href="#" className="flex items-center gap-2 group">
-          <div className="w-8 h-8 rounded-lg bg-fire/10 flex items-center justify-center group-hover:bg-fire/20 transition-colors">
-            <Flame className="w-4 h-4 text-fire" />
-          </div>
-          <span className="font-[var(--font-heading)] font-bold text-lg tracking-wider text-warm-white">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
+        <a href="#overview" className="flex min-w-0 items-center gap-2">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+            <Flame aria-hidden="true" />
+          </span>
+          <span className="truncate font-heading text-lg font-bold tracking-wide text-warm-white">
             HOT-BOX
           </span>
         </a>
 
-        <div className="hidden md:flex items-center gap-1">
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className={`px-3 py-1.5 text-sm rounded-md transition-all duration-200 ${
-                active === link.href.replace("#", "")
-                  ? "text-fire bg-fire/10"
-                  : "text-white/50 hover:text-white/80 hover:bg-white/5"
-              }`}
-            >
-              {link.label}
-            </a>
-          ))}
+        <div className="hidden items-center gap-1 md:flex">
+          {NAV_LINKS.map((link) => {
+            const id = link.href.replace("#", "");
+            return (
+              <a
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "rounded-md px-3 py-1.5 text-sm transition-colors",
+                  active === id
+                    ? "bg-primary/12 text-primary"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                {link.label}
+              </a>
+            );
+          })}
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full bg-fire/10 text-fire border border-fire/20 animate-subtle-pulse">
-            <span className="w-1.5 h-1.5 rounded-full bg-fire" />
-            PRE-LAUNCH
-          </span>
-        </div>
+        <a
+          href="#builder"
+          className="max-w-[46vw] truncate rounded-md border border-primary/25 bg-primary/10 px-3 py-1.5 text-xs font-medium uppercase tracking-wide text-primary transition-colors hover:bg-primary/15 sm:max-w-none"
+        >
+          Туршилтын угсралт
+        </a>
       </div>
     </nav>
   );

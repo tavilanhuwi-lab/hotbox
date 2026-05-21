@@ -1,41 +1,53 @@
-import { Card, CardContent } from "@/components/ui/card";
+import { Megaphone } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { MARKETING_PHASES } from "@/lib/data";
 
 export function MarketingSection() {
   return (
     <section id="marketing" className="relative py-24">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="flex items-center gap-3 mb-3">
-          <span className="text-fire text-sm font-medium tracking-widest uppercase">06</span>
-          <div className="h-px flex-1 bg-gradient-to-r from-fire/30 to-transparent max-w-[80px]" />
+      <div className="mx-auto flex max-w-7xl flex-col gap-10 px-4 sm:px-6">
+        <div className="flex flex-col gap-4">
+          <SectionKicker number="07" label="Эрэлтийн хөдөлгүүр" />
+          <h2 className="font-heading text-4xl font-bold tracking-normal text-warm-white sm:text-5xl">
+            Контент нь хэрэглээний тохиолдлыг нотлох ёстой бөгөөд дараа нь дэлгүүрийн өгөгдлийг нотлох ёстой.
+          </h2>
+          <p className="max-w-2xl text-lg leading-8 text-white/65">
+            Үүсгэн байгуулагчийн нийгмийн сүлжээ хэрэгтэй ч бодит жижиглэнгийн борлуулалтын санал нь борлуулалт, дахин захиалга, бага алдагдлаас үүдэлтэй.
+          </p>
         </div>
-        <h2 className="font-[var(--font-heading)] text-3xl sm:text-4xl font-bold text-warm-white mb-2">
-          Marketing Engine
-        </h2>
-        <p className="text-white/50 max-w-xl mb-12">
-          Zero-cost founder-led content strategy. AI-generated content + organic social = unfair edge.
-        </p>
 
-        <div className="grid md:grid-cols-2 gap-6">
-          {MARKETING_PHASES.map((phase, i) => (
-            <Card key={phase.phase} className="bg-card/50 border-white/5 hover:border-fire/10 transition-all duration-300">
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between mb-4">
+        <div className="grid gap-5 md:grid-cols-2">
+          {MARKETING_PHASES.map((phase) => (
+            <Card key={phase.phase} className="border-white/10 bg-card/75">
+              <CardHeader>
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h3 className="font-bold text-warm-white text-sm">{phase.phase}</h3>
-                    <div className="text-fire text-xs font-mono mt-1">{phase.weeks}</div>
+                    <CardTitle className="flex items-center gap-2">
+                      <Megaphone aria-hidden="true" />
+                      {phase.phase}
+                    </CardTitle>
+                    <CardDescription>{phase.timing}</CardDescription>
                   </div>
-                  <span className="text-xs text-white/30 font-mono">
-                    {String(i).padStart(2, "0")}
-                  </span>
+                  <Badge variant="outline" className="border-gold/25 bg-gold/10 text-gold">
+                    {phase.metric}
+                  </Badge>
                 </div>
-                <p className="text-gold text-xs font-medium mb-4">{phase.goal}</p>
-                <div className="space-y-2">
-                  {phase.items.map((item) => (
-                    <div key={item} className="flex items-start gap-2 text-xs text-white/50">
-                      <span className="w-1 h-1 rounded-full bg-fire/50 mt-1.5 flex-shrink-0" />
-                      {item}
-                    </div>
+              </CardHeader>
+              <CardContent className="grid gap-4">
+                <p className="text-sm leading-6 text-white/65">{phase.goal}</p>
+                <div className="flex flex-wrap gap-2">
+                  {phase.moves.map((move) => (
+                    <Badge key={move} variant="outline" className="border-white/15 bg-white/[0.03] text-white/55">
+                      {move}
+                    </Badge>
                   ))}
                 </div>
               </CardContent>
@@ -44,5 +56,15 @@ export function MarketingSection() {
         </div>
       </div>
     </section>
+  );
+}
+
+function SectionKicker({ number, label }: { number: string; label: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-sm font-medium uppercase tracking-widest text-primary">{number}</span>
+      <span className="h-px w-20 bg-gradient-to-r from-primary/50 to-transparent" />
+      <span className="text-sm uppercase tracking-widest text-white/55">{label}</span>
+    </div>
   );
 }

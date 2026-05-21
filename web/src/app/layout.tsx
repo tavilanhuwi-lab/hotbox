@@ -4,32 +4,32 @@ import "./globals.css";
 
 const inter = Inter({
   variable: "--font-sans",
-  subsets: ["latin"],
+  subsets: ["latin", "cyrillic"],
 });
 
 const oswald = Oswald({
   variable: "--font-heading",
-  subsets: ["latin"],
+  subsets: ["latin", "cyrillic"],
   weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "HOT-BOX — Level Up Your Ramen",
+  title: "HOT-BOX - Бэлэн гоймонгийн хачир бүтээгдэхүүний нээлтийн төлөвлөгөө",
   description:
-    "Premium ramen topping kits for convenience store ramen culture. Restaurant-quality toppings, vacuum-sealed, ready in 30 seconds.",
+    "Улаанбаатар хотод туршилтад бэлтгэж буй хөргүүртэй бэлэн гоймонгийн хачир болох HOT-BOX-ийн хэрэглэгч болон бүтээгчдэд зориулсан мэдээллийн хуудас.",
   keywords: [
     "HOT-BOX",
-    "ramen",
-    "premium toppings",
-    "convenience store",
-    "UB",
-    "Mongolia",
-    "food startup",
+    "бэлэн гоймон",
+    "дээд зэргийн хачир",
+    "конвиненс дэлгүүр",
+    "Улаанбаатар",
+    "Монгол",
+    "хүнсний стартап",
   ],
   openGraph: {
-    title: "HOT-BOX — Level Up Your Ramen",
+    title: "HOT-BOX - Бэлэн гоймонгийн хачир бүтээгдэхүүний нээлтийн төлөвлөгөө",
     description:
-      "Premium ramen topping kits for convenience store ramen culture.",
+      "Улаанбаатар хотод туршилтад бэлтгэж буй хөргүүртэй бэлэн гоймонгийн хачир болох HOT-BOX-ийн хэрэглэгч болон бүтээгчдэд зориулсан мэдээллийн хуудас.",
     type: "website",
   },
 };
@@ -41,10 +41,10 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
+      lang="mn"
       className={`${inter.variable} ${oswald.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#0A0A0A]">
+      <body className="flex min-h-full flex-col bg-background">
         {children}
       </body>
     </html>

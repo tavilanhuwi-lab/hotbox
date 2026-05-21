@@ -3,6 +3,12 @@
 > Three scenarios: Conservative, Base, Optimistic
 > All based on wholesale revenue (what HOT-BOX earns, not retail price)
 
+> Current status: superseded for launch decisions by
+> `launch-economics-plan.md`. This file is a pre-pilot draft and contains
+> unsafe headline claims: break-even ignores the full spoilage effect, the
+> Month 5 payback claim confuses operating P&L with startup-investment payback,
+> and the scale volumes exceed the documented production capacity.
+
 ---
 
 ## Assumptions (All Scenarios)
