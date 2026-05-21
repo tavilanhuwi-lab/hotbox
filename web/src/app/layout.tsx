@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Oswald } from "next/font/google";
+import { Inter, Instrument_Serif, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
@@ -7,31 +7,22 @@ const inter = Inter({
   subsets: ["latin", "cyrillic"],
 });
 
-const oswald = Oswald({
-  variable: "--font-heading",
-  subsets: ["latin", "cyrillic"],
-  weight: ["400", "500", "600", "700"],
+const instrumentSerif = Instrument_Serif({
+  variable: "--font-serif",
+  subsets: ["latin"],
+  weight: ["400"],
+  style: ["normal", "italic"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-mono",
+  subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "HOT-BOX - Бэлэн гоймонгийн хачир бүтээгдэхүүний нээлтийн төлөвлөгөө",
+  title: "HOT-BOX — Investor Deck",
   description:
-    "Улаанбаатар хотод туршилтад бэлтгэж буй хөргүүртэй бэлэн гоймонгийн хачир болох HOT-BOX-ийн хэрэглэгч болон бүтээгчдэд зориулсан мэдээллийн хуудас.",
-  keywords: [
-    "HOT-BOX",
-    "бэлэн гоймон",
-    "дээд зэргийн хачир",
-    "конвиненс дэлгүүр",
-    "Улаанбаатар",
-    "Монгол",
-    "хүнсний стартап",
-  ],
-  openGraph: {
-    title: "HOT-BOX - Бэлэн гоймонгийн хачир бүтээгдэхүүний нээлтийн төлөвлөгөө",
-    description:
-      "Улаанбаатар хотод туршилтад бэлтгэж буй хөргүүртэй бэлэн гоймонгийн хачир болох HOT-BOX-ийн хэрэглэгч болон бүтээгчдэд зориулсан мэдээллийн хуудас.",
-    type: "website",
-  },
+    "HOT-BOX is a shelf-stable premium ramen topping for Mongolia's convenience and grocery channels. Pitch deck and Phase 0 plan.",
 };
 
 export default function RootLayout({
@@ -41,10 +32,10 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="mn"
-      className={`${inter.variable} ${oswald.variable} h-full antialiased`}
+      lang="en"
+      className={`${inter.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} h-full antialiased bg-background`}
     >
-      <body className="flex min-h-full flex-col bg-background">
+      <body className="flex min-h-full flex-col bg-background text-foreground">
         {children}
       </body>
     </html>
